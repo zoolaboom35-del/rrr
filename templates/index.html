@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}Accueil - Application IA{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-robot"></i> Bienvenue sur IA Tools</h2>
+    <p>Votre plateforme d'intelligence artificielle tout-en-un</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 25px; margin-top: 40px;">
+    <div class="feature-card" style="background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); transition: transform 0.3s ease;">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <i class="fas fa-language" style="font-size: 48px; color: #667eea;"></i>
+        </div>
+        <h3 style="color: #333; margin-bottom: 10px;">Traducteur</h3>
+        <p style="color: #666; line-height: 1.6;">Traduisez du texte entre plus de 100 langues avec notre technologie de traduction avancée.</p>
+        <a href="{{ url_for('translator') }}" class="btn btn-primary" style="margin-top: 15px; width: 100%;">Essayer</a>
+    </div>
+
+    <div class="feature-card" style="background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); transition: transform 0.3s ease;">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <i class="fas fa-volume-up" style="font-size: 48px; color: #764ba2;"></i>
+        </div>
+        <h3 style="color: #333; margin-bottom: 10px;">Texte vers Audio</h3>
+        <p style="color: #666; line-height: 1.6;">Convertissez votre texte en audio naturel avec plusieurs voix et langues disponibles.</p>
+        <a href="{{ url_for('tts') }}" class="btn btn-primary" style="margin-top: 15px; width: 100%;">Essayer</a>
+    </div>
+
+    <div class="feature-card" style="background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); transition: transform 0.3s ease;">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <i class="fas fa-microphone" style="font-size: 48px; color: #28a745;"></i>
+        </div>
+        <h3 style="color: #333; margin-bottom: 10px;">Audio vers Texte</h3>
+        <p style="color: #666; line-height: 1.6;">Transcrivez automatiquement vos fichiers audio en texte avec une grande précision.</p>
+        <a href="{{ url_for('sts') }}" class="btn btn-primary" style="margin-top: 15px; width: 100%;">Essayer</a>
+    </div>
+
+    <div class="feature-card" style="background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); transition: transform 0.3s ease;">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <i class="fas fa-user-circle" style="font-size: 48px; color: #dc3545;"></i>
+        </div>
+        <h3 style="color: #333; margin-bottom: 10px;">Détection Faciale</h3>
+        <p style="color: #666; line-height: 1.6;">Détectez et localisez les visages dans vos images avec notre algorithme avancé.</p>
+        <a href="{{ url_for('face_detection') }}" class="btn btn-primary" style="margin-top: 15px; width: 100%;">Essayer</a>
+    </div>
+
+    <div class="feature-card" style="background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); transition: transform 0.3s ease;">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <i class="fas fa-file-alt" style="font-size: 48px; color: #ffc107;"></i>
+        </div>
+        <h3 style="color: #333; margin-bottom: 10px;">Résumé de CV</h3>
+        <p style="color: #666; line-height: 1.6;">Analysez et résumez automatiquement les CV pour extraire les informations clés.</p>
+        <a href="{{ url_for('resume_summarizer') }}" class="btn btn-primary" style="margin-top: 15px; width: 100%;">Essayer</a>
+    </div>
+
+    <div class="feature-card" style="background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); transition: transform 0.3s ease;">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <i class="fas fa-search" style="font-size: 48px; color: #17a2b8;"></i>
+        </div>
+        <h3 style="color: #333; margin-bottom: 10px;">Détection d'Objets</h3>
+        <p style="color: #666; line-height: 1.6;">Identifiez et localisez divers objets dans vos images avec IA avancée.</p>
+        <a href="{{ url_for('object_detection') }}" class="btn btn-primary" style="margin-top: 15px; width: 100%;">Essayer</a>
+    </div>
+</div>
+
+<div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 15px; margin-top: 40px; text-align: center;">
+    <h3 style="margin-bottom: 15px;">Commencez à utiliser nos outils IA dès maintenant</h3>
+    <p style="margin-bottom: 20px; opacity: 0.9;">Explorez toutes nos fonctionnalités et découvrez comment l'IA peut simplifier vos tâches quotidiennes</p>
+    <a href="{{ url_for('translator') }}" class="btn" style="background: white; color: #667eea;">Commencer</a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Animation des cartes au survol
+    document.querySelectorAll('.feature-card').forEach(card => {
+        card.addEventListener('mouseenter', function() {
+            this.style.transform = 'translateY(-5px)';
+        });
+        
+        card.addEventListener('mouseleave', function() {
+            this.style.transform = 'translateY(0)';
+        });
+    });
+</script>
+{% endblock %}
+<script src="https://sites.super.myninja.ai/_assets/ninja-daytona-script.js"></script>

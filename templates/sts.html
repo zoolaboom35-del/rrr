@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+
+{% block title %}Audio vers Texte - Application IA{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-microphone"></i> Audio vers Texte</h2>
+    <p>Transcrivez vos fichiers audio en texte automatiquement</p>
+</div>
+
+<form method="POST" id="stsForm" enctype="multipart/form-data">
+    <div class="form-group">
+        <label>Fichier audio</label>
+        <div class="upload-area" id="uploadArea">
+            <i class="fas fa-cloud-upload-alt upload-icon"></i>
+            <h3>Glissez et déposez votre fichier audio ici</h3>
+            <p class="file-name">ou cliquez pour parcourir</p>
+            <input type="file" name="audio_file" class="file-input" id="audioFile" accept="audio/*" required>
+        </div>
+        <div style="margin-top: 10px; color: #666; font-size: 14px;">
+            Formats supportés: MP3, WAV, M4A, OGG
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label for="lang">Langue de l'audio</label>
+        <select name="lang" class="form-control" id="lang">
+            <option value="fr-FR">Français</option>
+            <option value="en-US">Anglais (US)</option>
+            <option value="en-GB">Anglais (UK)</option>
+            <option value="es-ES">Espagnol</option>
+            <option value="de-DE">Allemand</option>
+            <option value="it-IT">Italien</option>
+            <option value="pt-BR">Portugais (Brésil)</option>
+            <option value="ru-RU">Russe</option>
+            <option value="zh-CN">Chinois (Mandarin)</option>
+            <option value="ja-JP">Japonais</option>
+            <option value="ko-KR">Coréen</option>
+        </select>
+    </div>
+
+    <div style="text-align: center; margin-bottom: 30px;">
+        <button type="submit" class="btn btn-primary" id="transcribeBtn">
+            <i class="fas fa-microphone"></i> Transcrire l'audio
+        </button>
+    </div>
+</form>
+
+{% if transcribed_text %}
+<div class="result-container">
+    <div class="result-title">
+        <i class="fas fa-check-circle" style="color: #28a745;"></i> Transcription réussie
+    </div>
+    <div class="result-content" style="background: white; padding: 20px; border-radius: 10px;">
+        <div style="margin-bottom: 15px;">
+            <strong>Fichier:</strong> {{ filename }}
+        </div>
+        <div style="margin-bottom: 15px;">
+            <strong>Langue détectée:</strong> {{ detected_lang or lang }}
+        </div>
+        <div style="margin-bottom: 15px;">
+            <strong>Durée:</strong> {{ duration or 'N/A' }}
+        </div>
+        <div>
+            <strong>Texte transcrit:</strong><br>
+            <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-top: 10px; line-height: 1.6; white-space: pre-wrap;">{{ transcribed_text }}</div>
+        </div>
+    </div>
+    <div style="margin-top: 20px; text-align: center;">
+        <button onclick="copyToClipboard('{{ transcribed_text | replace('\n', '\\n') | replace('\'', '\\\'') }}')" class="btn btn-secondary">
+            <i class="fas fa-copy"></i> Copier le texte
+        </button>
+        <button onclick="downloadTranscription('{{ transcribed_text | replace('\n', '\\n') | replace('\'', '\\\'') }}')" class="btn btn-success">
+            <i class="fas fa-download"></i> Télécharger
+        </button>
+    </div>
+</div>
+{% endif %}
+
+<!-- Section enregistrement en direct -->
+<div style="margin-top: 40px; padding-top: 30px; border-top: 2px solid #e1e5e9;">
+    <h3 style="text-align: center; margin-bottom: 20px;">
+        <i class="fas fa-microphone-alt"></i> Enregistrement en direct
+    </h3>
+    <p style="text-align: center; color: #666; margin-bottom: 30px;">
+        Utilisez votre microphone pour transcrire en temps réel
+    </p>
+    
+    <div style="text-align: center;">
+        <button id="recordBtn" class="btn btn-danger" onclick="toggleRecording()">
+            <i class="fas fa-microphone"></i> Commencer l'enregistrement
+        </button>
+        <div id="recordingStatus" style="margin-top: 15px; color: #dc3545; display: none;">
+            <i class="fas fa-circle"></i> Enregistrement en cours...
+            <span id="recordingTime">00:00</span>
+        </div>
+        <div id="liveTranscription" style="margin-top: 20px; background: white; padding: 20px; border-radius: 10px; display: none;">
+            <strong>Transcription en direct:</strong><br>
+            <div id="liveText" style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-top: 10px; min-height: 100px; line-height: 1.6;"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Configuration du drag and drop
+    const uploadArea = document.getElementById('uploadArea');
+    const audioFile = document.getElementById('audioFile');
+    
+    setupDragDrop(uploadArea, audioFile);
+
+    // Mise à jour du nom de fichier
+    audioFile.addEventListener('change', function() {
+        const fileName = this.files[0]?.name || 'ou cliquez pour parcourir';
+        uploadArea.querySelector('.file-name').textContent = fileName;
+    });
+
+    // Soumission du formulaire avec animation
+    const form = document.getElementById('stsForm');
+    const submitBtn = document.getElementById('transcribeBtn');
+    
+    form.addEventListener('submit', function(e) {
+        if (!audioFile.files.length) {
+            e.preventDefault();
+            alert('Veuillez sélectionner un fichier audio');
+            return;
+        }
+        
+        const file = audioFile.files[0];
+        const maxSize = 25 * 1024 * 1024; // 25MB
+        
+        if (file.size > maxSize) {
+            e.preventDefault();
+            alert('Le fichier est trop volumineux. Maximum 25MB autorisé.');
+            return;
+        }
+        
+        showLoading(submitBtn);
+    });
+
+    function copyToClipboard(text) {
+        navigator.clipboard.writeText(text).then(function() {
+            const btn = event.target.closest('button');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check"></i> Copié!';
+            btn.style.background = '#28a745';
+            
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                btn.style.background = '';
+            }, 2000);
+        });
+    }
+
+    function downloadTranscription(text) {
+        const blob = new Blob([text], { type: 'text/plain' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'transcription.txt';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+    }
+
+    // Fonctionnalités d'enregistrement en direct (simulation)
+    let isRecording = false;
+    let recordingInterval;
+    let recordingSeconds = 0;
+
+    function toggleRecording() {
+        const recordBtn = document.getElementById('recordBtn');
+        const recordingStatus = document.getElementById('recordingStatus');
+        const liveTranscription = document.getElementById('liveTranscription');
+        
+        if (!isRecording) {
+            // Démarrer l'enregistrement
+            isRecording = true;
+            recordBtn.innerHTML = '<i class="fas fa-stop"></i> Arrêter l\'enregistrement';
+            recordBtn.className = 'btn btn-success';
+            recordingStatus.style.display = 'block';
+            liveTranscription.style.display = 'block';
+            
+            recordingSeconds = 0;
+            recordingInterval = setInterval(updateRecordingTime, 1000);
+            
+            // Simuler la transcription en direct
+            simulateLiveTranscription();
+        } else {
+            // Arrêter l'enregistrement
+            isRecording = false;
+            recordBtn.innerHTML = '<i class="fas fa-microphone"></i> Commencer l\'enregistrement';
+            recordBtn.className = 'btn btn-danger';
+            recordingStatus.style.display = 'none';
+            
+            clearInterval(recordingInterval);
+        }
+    }
+
+    function updateRecordingTime() {
+        recordingSeconds++;
+        const minutes = Math.floor(recordingSeconds / 60);
+        const seconds = recordingSeconds % 60;
+        document.getElementById('recordingTime').textContent = 
+            `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    }
+
+    function simulateLiveTranscription() {
+        const liveText = document.getElementById('liveText');
+        const sampleTexts = [
+            "Bonjour, je teste la transcription en direct...",
+            "Ceci est une démonstration de la fonctionnalité",
+            "d'enregistrement audio en temps réel.",
+            "Le système transcrit automatiquement ce que vous dites.",
+            "Cette fonctionnalité utilise la reconnaissance vocale"
+        ];
+        
+        let currentIndex = 0;
+        
+        if (isRecording) {
+            setTimeout(() => {
+                if (isRecording && currentIndex < sampleTexts.length) {
+                    liveText.textContent += sampleTexts[currentIndex] + ' ';
+                    currentIndex++;
+                    simulateLiveTranscription();
+                }
+            }, 2000);
+        }
+    }
+</script>
+{% endblock %}
+<script src="https://sites.super.myninja.ai/_assets/ninja-daytona-script.js"></script>

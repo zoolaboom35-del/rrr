@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block title %}Traducteur - Application IA{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-language"></i> Traducteur Intelligent</h2>
+    <p>Traduisez du texte entre plus de 100 langues instantanément</p>
+</div>
+
+<form method="POST" id="translatorForm">
+    <div class="form-group">
+        <label for="source_lang">Langue source</label>
+        <select name="source_lang" class="form-control" id="source_lang">
+            <option value="auto">Détecter automatiquement</option>
+            <option value="fr">Français</option>
+            <option value="en">Anglais</option>
+            <option value="es">Espagnol</option>
+            <option value="de">Allemand</option>
+            <option value="it">Italien</option>
+            <option value="pt">Portugais</option>
+            <option value="nl">Néerlandais</option>
+            <option value="ru">Russe</option>
+            <option value="zh">Chinois</option>
+            <option value="ja">Japonais</option>
+            <option value="ko">Coréen</option>
+            <option value="ar">Arabe</option>
+            <option value="hi">Hindi</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label for="target_lang">Langue cible</label>
+        <select name="target_lang" class="form-control" id="target_lang">
+            <option value="fr">Français</option>
+            <option value="en">Anglais</option>
+            <option value="es">Espagnol</option>
+            <option value="de">Allemand</option>
+            <option value="it">Italien</option>
+            <option value="pt">Portugais</option>
+            <option value="nl">Néerlandais</option>
+            <option value="ru">Russe</option>
+            <option value="zh">Chinois</option>
+            <option value="ja">Japonais</option>
+            <option value="ko">Coréen</option>
+            <option value="ar">Arabe</option>
+            <option value="hi">Hindi</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label for="text_to_translate">Texte à traduire</label>
+        <textarea name="text_to_translate" class="form-control" id="text_to_translate" rows="6" placeholder="Entrez le texte que vous souhaitez traduire..." required>{{ text_to_translate or '' }}</textarea>
+        <div style="margin-top: 10px; color: #666; font-size: 14px;">
+            <span id="charCount">0</span> caractères
+        </div>
+    </div>
+
+    <div style="text-align: center; margin-bottom: 30px;">
+        <button type="submit" class="btn btn-primary" id="translateBtn">
+            <i class="fas fa-language"></i> Traduire
+        </button>
+    </div>
+</form>
+
+{% if translated_text %}
+<div class="result-container">
+    <div class="result-title">
+        <i class="fas fa-check-circle" style="color: #28a745;"></i> Traduction réussie
+    </div>
+    <div class="result-content" style="background: white; padding: 20px; border-radius: 10px;">
+        <div style="margin-bottom: 15px;">
+            <strong>Langue détectée:</strong> {{ detected_lang or source_lang }}
+        </div>
+        <div style="margin-bottom: 15px;">
+            <strong>Texte original:</strong><br>
+            <em style="color: #666;">{{ text_to_translate }}</em>
+        </div>
+        <div>
+            <strong>Traduction:</strong><br>
+            <span style="line-height: 1.6;">{{ translated_text }}</span>
+        </div>
+    </div>
+    <div style="margin-top: 20px; text-align: center;">
+        <button onclick="copyToClipboard('{{ translated_text }}')" class="btn btn-secondary">
+            <i class="fas fa-copy"></i> Copier la traduction
+        </button>
+        <button onclick="downloadTranslation('{{ translated_text }}')" class="btn btn-success">
+            <i class="fas fa-download"></i> Télécharger
+        </button>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Compteur de caractères
+    const textArea = document.getElementById('text_to_translate');
+    const charCount = document.getElementById('charCount');
+    
+    textArea.addEventListener('input', function() {
+        charCount.textContent = this.value.length;
+    });
+
+    // Soumission du formulaire avec animation
+    const form = document.getElementById('translatorForm');
+    const submitBtn = document.getElementById('translateBtn');
+    
+    form.addEventListener('submit', function(e) {
+        if (textArea.value.trim() === '') {
+            e.preventDefault();
+            alert('Veuillez entrer un texte à traduire');
+            return;
+        }
+        
+        showLoading(submitBtn);
+    });
+
+    function copyToClipboard(text) {
+        navigator.clipboard.writeText(text).then(function() {
+            // Afficher une notification de succès
+            const btn = event.target.closest('button');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check"></i> Copié!';
+            btn.style.background = '#28a745';
+            
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                btn.style.background = '';
+            }, 2000);
+        });
+    }
+
+    function downloadTranslation(text) {
+        const blob = new Blob([text], { type: 'text/plain' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'traduction.txt';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+    }
+
+    // Échanger les langues
+    function swapLanguages() {
+        const sourceLang = document.getElementById('source_lang');
+        const targetLang = document.getElementById('target_lang');
+        
+        if (sourceLang.value !== 'auto') {
+            const temp = sourceLang.value;
+            sourceLang.value = targetLang.value;
+            targetLang.value = temp;
+        }
+    }
+
+    // Ajouter un bouton d'échange
+    document.addEventListener('DOMContentLoaded', function() {
+        const sourceSelect = document.getElementById('source_lang');
+        const targetSelect = document.getElementById('target_lang');
+        
+        const swapBtn = document.createElement('button');
+        swapBtn.type = 'button';
+        swapBtn.className = 'btn btn-secondary';
+        swapBtn.style.margin = '0 10px;';
+        swapBtn.innerHTML = '<i class="fas fa-exchange-alt"></i>';
+        swapBtn.title = 'Échanger les langues';
+        swapBtn.onclick = swapLanguages;
+        
+        sourceSelect.parentNode.style.display = 'flex';
+        sourceSelect.parentNode.style.alignItems = 'center';
+        sourceSelect.parentNode.style.gap = '10px';
+        
+        sourceSelect.parentNode.insertBefore(swapBtn, targetSelect);
+    });
+</script>
+{% endblock %}
+<script src="https://sites.super.myninja.ai/_assets/ninja-daytona-script.js"></script>

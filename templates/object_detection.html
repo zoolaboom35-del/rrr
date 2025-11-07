@@ -1,0 +1,330 @@
+{% extends "base.html" %}
+
+{% block title %}Détection d'Objets - Application IA{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-search"></i> Détection d'Objets</h2>
+    <p>Identifiez et localisez divers objets dans vos images avec l'intelligence artificielle</p>
+</div>
+
+<form method="POST" id="objectDetectionForm" enctype="multipart/form-data">
+    <div class="form-group">
+        <label>Image à analyser</label>
+        <div class="upload-area" id="uploadArea">
+            <i class="fas fa-image upload-icon"></i>
+            <h3>Glissez et déposez votre image ici</h3>
+            <p class="file-name">ou cliquez pour parcourir</p>
+            <input type="file" name="image_file" class="file-input" id="imageFile" accept="image/*" required>
+        </div>
+        <div style="margin-top: 10px; color: #666; font-size: 14px;">
+            Formats supportés: JPG, PNG, GIF, BMP, TIFF
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label for="confidence_threshold">Seuil de confiance</label>
+        <input type="range" name="confidence_threshold" class="form-control" id="confidence_threshold" min="0.1" max="1.0" step="0.05" value="0.5">
+        <div style="text-align: center; color: #666; font-size: 14px;">
+            <span id="confidenceValue">0.50</span> (seuil minimum pour détecter un objet)
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label for="max_detections">Nombre maximum de détections</label>
+        <select name="max_detections" class="form-control" id="max_detections">
+            <option value="10">10 objets</option>
+            <option value="20" selected>20 objets</option>
+            <option value="50">50 objets</option>
+            <option value="100">100 objets</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>
+            <input type="checkbox" name="draw_boxes" checked> Dessiner les boîtes de détection
+        </label>
+    </div>
+
+    <div class="form-group">
+        <label>
+            <input type="checkbox" name="show_labels" checked> Afficher les étiquettes des objets
+        </label>
+    </div>
+
+    <div style="text-align: center; margin-bottom: 30px;">
+        <button type="submit" class="btn btn-primary" id="detectBtn">
+            <i class="fas fa-search"></i> Détecter les objets
+        </button>
+    </div>
+</form>
+
+{% if object_detection_result %}
+<div class="result-container">
+    <div class="result-title">
+        <i class="fas fa-check-circle" style="color: #28a745;"></i> Détection terminée
+    </div>
+    
+    <!-- Image avec détections -->
+    <div style="background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px;">
+        <h4 style="color: #667eea; margin-bottom: 15px;">
+            <i class="fas fa-image"></i> Image analysée
+        </h4>
+        <div style="text-align: center; margin-bottom: 20px;">
+            <img src="{{ url_for('static', filename='uploads/' + result_image) }}" 
+                 alt="Résultat de la détection d'objets" 
+                 class="image-preview"
+                 style="max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.1);">
+        </div>
+    </div>
+
+    <!-- Statistiques -->
+    <div style="background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px;">
+        <h4 style="color: #667eea; margin-bottom: 15px;">
+            <i class="fas fa-chart-bar"></i> Statistiques
+        </h4>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
+            <div style="text-align: center; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                <div style="font-size: 24px; font-weight: bold; color: #667eea;">{{ total_objects }}</div>
+                <div style="color: #666; font-size: 14px;">Objets détectés</div>
+            </div>
+            <div style="text-align: center; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                <div style="font-size: 24px; font-weight: bold; color: #28a745;">{{ unique_objects }}</div>
+                <div style="color: #666; font-size: 14px;">Types d'objets</div>
+            </div>
+            <div style="text-align: center; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                <div style="font-size: 24px; font-weight: bold; color: #17a2b8;">{{ processing_time or 'N/A' }}</div>
+                <div style="color: #666; font-size: 14px;">Temps de traitement</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Objets détectés par catégorie -->
+    {% if detected_objects %}
+    <div style="background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px;">
+        <h4 style="color: #667eea; margin-bottom: 15px;">
+            <i class="fas fa-list"></i> Objets détectés
+        </h4>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px;">
+            {% for object_type, count in object_counts.items() %}
+            <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; border-left: 4px solid #667eea;">
+                <div style="font-weight: bold; color: #333; text-transform: capitalize;">{{ object_type }}</div>
+                <div style="color: #666; font-size: 14px;">Quantité: {{ count }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Détails des détections -->
+    {% if detection_details %}
+    <div style="background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px;">
+        <h4 style="color: #667eea; margin-bottom: 15px;">
+            <i class="fas fa-info-circle"></i> Détails des détections
+        </h4>
+        <div style="max-height: 300px; overflow-y: auto; background: #f8f9fa; padding: 15px; border-radius: 8px;">
+            {% for detection in detection_details %}
+            <div style="margin-bottom: 15px; padding: 10px; background: white; border-radius: 5px; border-left: 3px solid #667eea;">
+                <div style="font-weight: bold; color: #333;">{{ detection.class_name }}</div>
+                <small style="color: #666;">
+                    Confiance: {{ detection.confidence }}%<br>
+                    Position: ({{ detection.x }}, {{ detection.y }})<br>
+                    Taille: {{ detection.width }}x{{ detection.height }}
+                </small>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Actions -->
+    <div style="text-align: center;">
+        <a href="{{ url_for('download_file', filename=result_image) }}" class="btn btn-success">
+            <i class="fas fa-download"></i> Télécharger l'image
+        </a>
+        <button onclick="downloadResults()" class="btn btn-secondary">
+            <i class="fas fa-file-download"></i> Télécharger les résultats
+        </button>
+        <button onclick="window.location.reload()" class="btn btn-primary">
+            <i class="fas fa-redo"></i> Analyser une autre image
+        </button>
+    </div>
+</div>
+{% endif %}
+
+<!-- Section catégories supportées -->
+<div style="margin-top: 40px; padding-top: 30px; border-top: 2px solid #e1e5e9;">
+    <h3 style="text-align: center; margin-bottom: 20px;">
+        <i class="fas fa-tags"></i> Catégories d'objets supportées
+    </h3>
+    <p style="text-align: center; color: #666; margin-bottom: 30px;">
+        Notre IA peut détecter plus de 80 catégories d'objets différentes
+    </p>
+    
+    <div style="background: rgba(102, 126, 234, 0.05); padding: 20px; border-radius: 10px;">
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;">
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Personne</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Voiture</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Vélo</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Bus</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;"> Moto</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Avion</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Bateau</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Feu de signalisation</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Arrêt de bus</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Chien</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Chat</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Cheval</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Vache</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Éléphant</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Ours</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Zèbre</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Girafe</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Sac à dos</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Parapluie</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Sac à main</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Cravate</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Valise</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Frisbee</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Skis</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Snowboard</span>
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 8px 15px; border-radius: 20px; font-size: 14px;">Ballon de sport</span>
+        </div>
+        <div style="text-align: center; margin-top: 20px; color: #666; font-style: italic;">
+            ... et plus de 60 autres catégories
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Configuration du drag and drop
+    const uploadArea = document.getElementById('uploadArea');
+    const imageFile = document.getElementById('imageFile');
+    
+    if (uploadArea && imageFile) {
+        setupDragDrop(uploadArea, imageFile);
+
+        // Mise à jour du nom de fichier et aperçu
+        imageFile.addEventListener('change', function() {
+            const fileName = this.files[0]?.name || 'ou cliquez pour parcourir';
+            uploadArea.querySelector('.file-name').textContent = fileName;
+            
+            // Afficher l'aperçu de l'image
+            if (this.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    let preview = uploadArea.querySelector('.image-preview');
+                    if (!preview) {
+                        preview = document.createElement('img');
+                        preview.className = 'image-preview';
+                        preview.style.maxWidth = '200px';
+                        preview.style.maxHeight = '200px';
+                        preview.style.marginTop = '15px';
+                        preview.style.borderRadius = '10px';
+                        uploadArea.appendChild(preview);
+                    }
+                    preview.src = e.target.result;
+                };
+                reader.readAsDataURL(this.files[0]);
+            }
+        });
+    }
+
+    // Contrôle du seuil de confiance
+    const confidenceSlider = document.getElementById('confidence_threshold');
+    const confidenceValue = document.getElementById('confidenceValue');
+    
+    if (confidenceSlider && confidenceValue) {
+        confidenceSlider.addEventListener('input', function() {
+            confidenceValue.textContent = parseFloat(this.value).toFixed(2);
+        });
+    }
+
+    // Soumission du formulaire avec animation
+    const form = document.getElementById('objectDetectionForm');
+    const submitBtn = document.getElementById('detectBtn');
+    
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            if (!imageFile.files.length) {
+                e.preventDefault();
+                alert('Veuillez sélectionner une image');
+                return;
+            }
+            
+            const file = imageFile.files[0];
+            const maxSize = 10 * 1024 * 1024; // 10MB
+            
+            if (file.size > maxSize) {
+                e.preventDefault();
+                alert('L\'image est trop volumineuse. Maximum 10MB autorisé.');
+                return;
+            }
+            
+            const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/bmp', 'image/tiff'];
+            if (!validTypes.includes(file.type)) {
+                e.preventDefault();
+                alert('Format d\'image non supporté. Utilisez JPG, PNG, GIF, BMP ou TIFF.');
+                return;
+            }
+            
+            showLoading(submitBtn);
+        });
+    }
+
+    function downloadResults() {
+        let content = 'RÉSULTATS DE DÉTECTION D\'OBJETS\n';
+        content += '==================================\n\n';
+        content += 'Statistiques:\n';
+        content += '- Total objets détectés: {{ total_objects }}\n';
+        content += '- Types d\'objets: {{ unique_objects }}\n';
+        content += '- Temps de traitement: {{ processing_time or 'N/A' }}\n\n';
+        
+        {% if object_counts %}
+        content += 'Objets par catégorie:\n';
+        {% for object_type, count in object_counts.items() %}
+        content += '- {{ object_type }}: {{ count }}\n';
+        {% endfor %}
+        content += '\n';
+        {% endif %}
+        
+        {% if detection_details %}
+        content += 'Détails des détections:\n';
+        {% for detection in detection_details %}
+        content += '\n{{ detection.class_name }}:\n';
+        content += '  Confiance: {{ detection.confidence }}%\n';
+        content += '  Position: ({{ detection.x }}, {{ detection.y }})\n';
+        content += '  Taille: {{ detection.width }}x{{ detection.height }}\n';
+        {% endfor %}
+        {% endif %}
+        
+        const blob = new Blob([content], { type: 'text/plain' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'resultats_detection.txt';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+    }
+
+    // Animation des catégories d'objets
+    document.addEventListener('DOMContentLoaded', function() {
+        const tags = document.querySelectorAll('span[style*="background: rgba(102, 126, 234, 0.1)"]');
+        tags.forEach(tag => {
+            tag.addEventListener('mouseenter', function() {
+                this.style.transform = 'scale(1.05)';
+                this.style.transition = 'transform 0.2s ease';
+            });
+            
+            tag.addEventListener('mouseleave', function() {
+                this.style.transform = 'scale(1)';
+            });
+        });
+    });
+</script>
+{% endblock %}
+<script src="https://sites.super.myninja.ai/_assets/ninja-daytona-script.js"></script>

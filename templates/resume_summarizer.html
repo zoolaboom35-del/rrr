@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+
+{% block title %}Résumé de CV - Application IA{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-file-alt"></i> Résumé de CV</h2>
+    <p>Analysez et résumez automatiquement les CV pour extraire les informations clés</p>
+</div>
+
+<form method="POST" id="resumeForm" enctype="multipart/form-data">
+    <div class="form-group">
+        <label>CV à analyser</label>
+        <div class="upload-area" id="uploadArea">
+            <i class="fas fa-file-upload upload-icon"></i>
+            <h3>Glissez et déposez votre CV ici</h3>
+            <p class="file-name">ou cliquez pour parcourir</p>
+            <input type="file" name="resume_file" class="file-input" id="resumeFile" accept=".pdf,.doc,.docx,.txt" required>
+        </div>
+        <div style="margin-top: 10px; color: #666; font-size: 14px;">
+            Formats supportés: PDF, DOC, DOCX, TXT
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label for="resume_text">Ou collez le texte du CV directement</label>
+        <textarea name="resume_text" class="form-control" id="resume_text" rows="8" placeholder="Collez ici le contenu du CV si vous préférez...">{{ resume_text or '' }}</textarea>
+        <div style="margin-top: 10px; color: #666; font-size: 14px;">
+            <span id="charCount">0</span> caractères
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label for="summary_length">Longueur du résumé</label>
+        <select name="summary_length" class="form-control" id="summary_length">
+            <option value="brief">Bref (2-3 phrases)</option>
+            <option value="medium" selected>Moyen (1 paragraphe)</option>
+            <option value="detailed">Détaillé (2-3 paragraphes)</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>
+            <input type="checkbox" name="extract_skills" checked> Extraire les compétences clés
+        </label>
+    </div>
+
+    <div class="form-group">
+        <label>
+            <input type="checkbox" name="extract_experience" checked> Extraire l'expérience pertinente
+        </label>
+    </div>
+
+    <div style="text-align: center; margin-bottom: 30px;">
+        <button type="submit" class="btn btn-primary" id="summarizeBtn">
+            <i class="fas fa-magic"></i> Analyser et Résumer
+        </button>
+    </div>
+</form>
+
+{% if resume_summary %}
+<div class="result-container">
+    <div class="result-title">
+        <i class="fas fa-check-circle" style="color: #28a745;"></i> Analyse terminée
+    </div>
+    
+    <!-- Résumé principal -->
+    <div class="result-content" style="background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px;">
+        <h4 style="color: #667eea; margin-bottom: 15px;">
+            <i class="fas fa-file-alt"></i> Résumé du CV
+        </h4>
+        <div style="line-height: 1.6; background: #f8f9fa; padding: 15px; border-radius: 8px;">
+            {{ resume_summary }}
+        </div>
+    </div>
+
+    <!-- Informations extraites -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 20px;">
+        {% if extracted_skills %}
+        <div style="background: white; padding: 20px; border-radius: 10px; border-left: 4px solid #28a745;">
+            <h4 style="color: #28a745; margin-bottom: 15px;">
+                <i class="fas fa-cogs"></i> Compétences clés
+            </h4>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                {% for skill in extracted_skills %}
+                <span style="background: #d4edda; color: #155724; padding: 5px 12px; border-radius: 20px; font-size: 14px;">
+                    {{ skill }}
+                </span>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if extracted_experience %}
+        <div style="background: white; padding: 20px; border-radius: 10px; border-left: 4px solid #17a2b8;">
+            <h4 style="color: #17a2b8; margin-bottom: 15px;">
+                <i class="fas fa-briefcase"></i> Expérience pertinente
+            </h4>
+            <ul style="margin: 0; padding-left: 20px; line-height: 1.6;">
+                {% for exp in extracted_experience %}
+                <li>{{ exp }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if education_info %}
+        <div style="background: white; padding: 20px; border-radius: 10px; border-left: 4px solid #ffc107;">
+            <h4 style="color: #856404; margin-bottom: 15px;">
+                <i class="fas fa-graduation-cap"></i> Formation
+            </h4>
+            <div style="line-height: 1.6;">
+                {{ education_info }}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Mots-clés -->
+    {% if keywords %}
+    <div style="background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px;">
+        <h4 style="color: #667eea; margin-bottom: 15px;">
+            <i class="fas fa-tags"></i> Mots-clés du CV
+        </h4>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+            {% for keyword in keywords %}
+            <span style="background: rgba(102, 126, 234, 0.1); color: #667eea; padding: 5px 12px; border-radius: 20px; font-size: 14px;">
+                {{ keyword }}
+            </span>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Actions -->
+    <div style="text-align: center;">
+        <button onclick="copySummary()" class="btn btn-secondary">
+            <i class="fas fa-copy"></i> Copier le résumé
+        </button>
+        <button onclick="downloadSummary()" class="btn btn-success">
+            <i class="fas fa-download"></i> Télécharger l'analyse
+        </button>
+        <button onclick="window.location.reload()" class="btn btn-primary">
+            <i class="fas fa-redo"></i> Analyser un autre CV
+        </button>
+    </div>
+</div>
+{% endif %}
+
+<!-- Section conseils -->
+<div style="margin-top: 40px; padding-top: 30px; border-top: 2px solid #e1e5e9;">
+    <h3 style="text-align: center; margin-bottom: 20px;">
+        <i class="fas fa-lightbulb"></i> Conseils pour de meilleurs résultats
+    </h3>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px;">
+        <div style="background: rgba(102, 126, 234, 0.05); padding: 20px; border-radius: 10px;">
+            <h4 style="color: #667eea; margin-bottom: 10px;">
+                <i class="fas fa-file-pdf"></i> Format PDF
+            </h4>
+            <p style="color: #666; font-size: 14px; line-height: 1.6;">
+                Utilisez des CV au format PDF pour une meilleure extraction du texte et une analyse plus précise.
+            </p>
+        </div>
+        
+        <div style="background: rgba(40, 167, 69, 0.05); padding: 20px; border-radius: 10px;">
+            <h4 style="color: #28a745; margin-bottom: 10px;">
+                <i class="fas fa-align-left"></i> Texte clair
+            </h4>
+            <p style="color: #666; font-size: 14px; line-height: 1.6;">
+                Évitez les images avec du texte et les designs complexes pour une meilleure reconnaissance.
+            </p>
+        </div>
+        
+        <div style="background: rgba(255, 193, 7, 0.05); padding: 20px; border-radius: 10px;">
+            <h4 style="color: #856404; margin-bottom: 10px;">
+                <i class="fas fa-globe"></i> Langue
+            </h4>
+            <p style="color: #666; font-size: 14px; line-height: 1.6;">
+                L'analyse fonctionne mieux avec les CV en français et en anglais.
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Compteur de caractères pour le texte
+    const resumeText = document.getElementById('resume_text');
+    const charCount = document.getElementById('charCount');
+    
+    if (resumeText) {
+        resumeText.addEventListener('input', function() {
+            charCount.textContent = this.value.length;
+        });
+    }
+
+    // Configuration du drag and drop
+    const uploadArea = document.getElementById('uploadArea');
+    const resumeFile = document.getElementById('resumeFile');
+    
+    if (uploadArea && resumeFile) {
+        setupDragDrop(uploadArea, resumeFile);
+
+        // Mise à jour du nom de fichier
+        resumeFile.addEventListener('change', function() {
+            const fileName = this.files[0]?.name || 'ou cliquez pour parcourir';
+            uploadArea.querySelector('.file-name').textContent = fileName;
+            
+            // Vider le champ de texte si un fichier est sélectionné
+            if (this.files[0] && resumeText) {
+                resumeText.value = '';
+                charCount.textContent = '0';
+            }
+        });
+
+        // Vider le champ fichier si du texte est saisi
+        if (resumeText) {
+            resumeText.addEventListener('input', function() {
+                if (this.value.length > 0 && resumeFile.files.length > 0) {
+                    resumeFile.value = '';
+                    uploadArea.querySelector('.file-name').textContent = 'ou cliquez pour parcourir';
+                }
+            });
+        }
+    }
+
+    // Soumission du formulaire avec animation
+    const form = document.getElementById('resumeForm');
+    const submitBtn = document.getElementById('summarizeBtn');
+    
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            const hasFile = resumeFile && resumeFile.files.length > 0;
+            const hasText = resumeText && resumeText.value.trim().length > 0;
+            
+            if (!hasFile && !hasText) {
+                e.preventDefault();
+                alert('Veuillez sélectionner un fichier ou coller le texte du CV');
+                return;
+            }
+            
+            if (hasFile) {
+                const file = resumeFile.files[0];
+                const maxSize = 5 * 1024 * 1024; // 5MB
+                
+                if (file.size > maxSize) {
+                    e.preventDefault();
+                    alert('Le fichier est trop volumineux. Maximum 5MB autorisé.');
+                    return;
+                }
+                
+                const validTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'];
+                if (!validTypes.includes(file.type) && !file.name.match(/\.(pdf|doc|docx|txt)$/i)) {
+                    e.preventDefault();
+                    alert('Format de fichier non supporté. Utilisez PDF, DOC, DOCX ou TXT.');
+                    return;
+                }
+            }
+            
+            if (hasText && resumeText.value.length > 10000) {
+                e.preventDefault();
+                alert('Le texte est trop long. Veuillez limiter à 10 000 caractères.');
+                return;
+            }
+            
+            showLoading(submitBtn);
+        });
+    }
+
+    function copySummary() {
+        const summaryText = `{{ resume_summary | replace('\n', '\\n') | replace('\'', '\\\'') }}`;
+        navigator.clipboard.writeText(summaryText).then(function() {
+            const btn = event.target.closest('button');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check"></i> Copié!';
+            btn.style.background = '#28a745';
+            
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                btn.style.background = '';
+            }, 2000);
+        });
+    }
+
+    function downloadSummary() {
+        let content = 'ANALYSE DE CV\n';
+        content += '================\n\n';
+        content += 'RÉSUMÉ:\n';
+        content += '{{ resume_summary | replace('\n', '\\n') | replace('\'', '\\\'') }}\n\n';
+        
+        {% if extracted_skills %}
+        content += 'COMPÉTENCES CLÉS:\n';
+        {% for skill in extracted_skills %}
+        content += '- {{ skill }}\n';
+        {% endfor %}
+        content += '\n';
+        {% endif %}
+        
+        {% if extracted_experience %}
+        content += 'EXPÉRIENCE PERTINENTE:\n';
+        {% for exp in extracted_experience %}
+        content += '- {{ exp }}\n';
+        {% endfor %}
+        content += '\n';
+        {% endif %}
+        
+        {% if education_info %}
+        content += 'FORMATION:\n';
+        content += '{{ education_info | replace('\n', '\\n') | replace('\'', '\\\'') }}\n\n';
+        {% endif %}
+        
+        const blob = new Blob([content], { type: 'text/plain' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'analyse_cv.txt';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+    }
+</script>
+{% endblock %}
+<script src="https://sites.super.myninja.ai/_assets/ninja-daytona-script.js"></script>

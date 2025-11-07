@@ -1,0 +1,4 @@
+(Not all processes could be identified, non-owned process info
+ will not be shown, you would have to be root to see it all.)
+tcp        0      0 0.0.0.0:5000            0.0.0.0:*               LISTEN      115/nginx: master p 
+tcp6       0      0 :::5000                 :::*                    LISTEN      115/nginx: master p 

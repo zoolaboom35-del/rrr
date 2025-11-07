@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Application IA{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+<script src="https://sites.super.myninja.ai/_assets/ninja-daytona-script.js"></script>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h1><i class="fas fa-robot"></i> IA Tools</h1>
+            <p>Plateforme d'Intelligence Artificielle</p>
+        </div>
+        <nav class="sidebar-menu">
+            <a href="{{ url_for('index') }}" class="menu-item {% if request.endpoint == 'index' %}active{% endif %}">
+                <i class="fas fa-home"></i> Accueil
+            </a>
+            <a href="{{ url_for('translator') }}" class="menu-item {% if request.endpoint == 'translator' %}active{% endif %}">
+                <i class="fas fa-language"></i> Traducteur
+            </a>
+            <a href="{{ url_for('tts') }}" class="menu-item {% if request.endpoint == 'tts' %}active{% endif %}">
+                <i class="fas fa-volume-up"></i> Texte vers Audio
+            </a>
+            <a href="{{ url_for('sts') }}" class="menu-item {% if request.endpoint == 'sts' %}active{% endif %}">
+                <i class="fas fa-microphone"></i> Audio vers Texte
+            </a>
+            <a href="{{ url_for('face_detection') }}" class="menu-item {% if request.endpoint == 'face_detection' %}active{% endif %}">
+                <i class="fas fa-user-circle"></i> Détection Faciale
+            </a>
+            <a href="{{ url_for('resume_summarizer') }}" class="menu-item {% if request.endpoint == 'resume_summarizer' %}active{% endif %}">
+                <i class="fas fa-file-alt"></i> Résumé de CV
+            </a>
+            <a href="{{ url_for('object_detection') }}" class="menu-item {% if request.endpoint == 'object_detection' %}active{% endif %}">
+                <i class="fas fa-search"></i> Détection d'Objets
+            </a>
+        </nav>
+    </div>
+
+    <main class="main-content">
+        <div class="content-container fade-in">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <script>
+        // Fonctions utilitaires
+        function showLoading(element) {
+            element.innerHTML = '<span class="loading"></span> Traitement en cours...';
+            element.disabled = true;
+        }
+
+        function hideLoading(element, originalText) {
+            element.innerHTML = originalText;
+            element.disabled = false;
+        }
+
+        // Drag and drop pour les fichiers
+        function setupDragDrop(dropZone, fileInput) {
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('dragover');
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    fileInput.files = files;
+                    updateFileName(dropZone, files[0].name);
+                }
+            });
+
+            dropZone.addEventListener('click', () => {
+                fileInput.click();
+            });
+        }
+
+        function updateFileName(dropZone, fileName) {
+            const fileNameElement = dropZone.querySelector('.file-name');
+            if (fileNameElement) {
+                fileNameElement.textContent = fileName;
+            }
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

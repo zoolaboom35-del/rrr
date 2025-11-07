@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+
+{% block title %}Détection Faciale - Application IA{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-user-circle"></i> Détection Faciale</h2>
+    <p>Détectez et localisez les visages dans vos images</p>
+</div>
+
+<form method="POST" id="faceDetectionForm" enctype="multipart/form-data">
+    <div class="form-group">
+        <label>Image à analyser</label>
+        <div class="upload-area" id="uploadArea">
+            <i class="fas fa-image upload-icon"></i>
+            <h3>Glissez et déposez votre image ici</h3>
+            <p class="file-name">ou cliquez pour parcourir</p>
+            <input type="file" name="image_file" class="file-input" id="imageFile" accept="image/*" required>
+        </div>
+        <div style="margin-top: 10px; color: #666; font-size: 14px;">
+            Formats supportés: JPG, PNG, GIF, BMP, TIFF
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label for="detection_mode">Mode de détection</label>
+        <select name="detection_mode" class="form-control" id="detection_mode">
+            <option value="fast">Rapide (moins précis)</option>
+            <option value="balanced" selected>Équilibré</option>
+            <option value="accurate">Précis (plus lent)</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>
+            <input type="checkbox" name="draw_rectangles" checked> Dessiner des rectangles autour des visages
+        </label>
+    </div>
+
+    <div style="text-align: center; margin-bottom: 30px;">
+        <button type="submit" class="btn btn-primary" id="detectBtn">
+            <i class="fas fa-search"></i> Détecter les visages
+        </button>
+    </div>
+</form>
+
+{% if face_detection_result %}
+<div class="result-container">
+    <div class="result-title">
+        <i class="fas fa-check-circle" style="color: #28a745;"></i> Détection terminée
+    </div>
+    <div class="result-content" style="background: white; padding: 20px; border-radius: 10px;">
+        <div style="margin-bottom: 20px;">
+            <strong>Statistiques:</strong>
+            <ul style="margin-top: 10px; padding-left: 20px;">
+                <li>Nombre de visages détectés: <span style="color: #667eea; font-weight: bold;">{{ face_count }}</span></li>
+                <li>Temps de traitement: {{ processing_time or 'N/A' }}</li>
+                <li>Dimensions de l'image: {{ image_dimensions or 'N/A' }}</li>
+            </ul>
+        </div>
+
+        <div style="text-align: center; margin-bottom: 20px;">
+            <img src="{{ url_for('static', filename='uploads/' + result_image) }}" 
+                 alt="Résultat de la détection faciale" 
+                 class="image-preview"
+                 style="max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.1);">
+        </div>
+
+        {% if face_details %}
+        <div style="margin-top: 20px;">
+            <strong>Détails des visages détectés:</strong>
+            <div style="margin-top: 10px; max-height: 200px; overflow-y: auto; background: #f8f9fa; padding: 15px; border-radius: 8px;">
+                {% for face in face_details %}
+                <div style="margin-bottom: 10px; padding: 10px; background: white; border-radius: 5px; border-left: 3px solid #667eea;">
+                    <strong>Visage {{ loop.index }}:</strong><br>
+                    <small style="color: #666;">
+                        Position: ({{ face.x }}, {{ face.y }})<br>
+                        Taille: {{ face.width }}x{{ face.height }}<br>
+                        Confiance: {{ face.confidence }}%
+                    </small>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    
+    <div style="margin-top: 20px; text-align: center;">
+        <a href="{{ url_for('download_file', filename=result_image) }}" class="btn btn-success">
+            <i class="fas fa-download"></i> Télécharger l'image
+        </a>
+        <button onclick="window.location.reload()" class="btn btn-secondary">
+            <i class="fas fa-redo"></i> Analyser une autre image
+        </button>
+    </div>
+</div>
+{% endif %}
+
+<!-- Section exemple d'images -->
+<div style="margin-top: 40px; padding-top: 30px; border-top: 2px solid #e1e5e9;">
+    <h3 style="text-align: center; margin-bottom: 20px;">
+        <i class="fas fa-images"></i> Exemples d'images
+    </h3>
+    <p style="text-align: center; color: #666; margin-bottom: 30px;">
+        Testez notre détection faciale avec ces exemples
+    </p>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
+        <div style="text-align: center;">
+            <img src="https://picsum.photos/seed/face1/200/200.jpg" 
+                 alt="Exemple 1" 
+                 style="width: 100%; border-radius: 10px; cursor: pointer; transition: transform 0.3s;"
+                 onclick="loadExampleImage(this.src)">
+            <p style="margin-top: 10px; color: #666; font-size: 14px;">Portrait simple</p>
+        </div>
+        <div style="text-align: center;">
+            <img src="https://picsum.photos/seed/group1/200/200.jpg" 
+                 alt="Exemple 2" 
+                 style="width: 100%; border-radius: 10px; cursor: pointer; transition: transform 0.3s;"
+                 onclick="loadExampleImage(this.src)">
+            <p style="margin-top: 10px; color: #666; font-size: 14px;">Groupe de personnes</p>
+        </div>
+        <div style="text-align: center;">
+            <img src="https://picsum.photos/seed/crowd1/200/200.jpg" 
+                 alt="Exemple 3" 
+                 style="width: 100%; border-radius: 10px; cursor: pointer; transition: transform 0.3s;"
+                 onclick="loadExampleImage(this.src)">
+            <p style="margin-top: 10px; color: #666; font-size: 14px;">Foule</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Configuration du drag and drop
+    const uploadArea = document.getElementById('uploadArea');
+    const imageFile = document.getElementById('imageFile');
+    
+    setupDragDrop(uploadArea, imageFile);
+
+    // Mise à jour du nom de fichier
+    imageFile.addEventListener('change', function() {
+        const fileName = this.files[0]?.name || 'ou cliquez pour parcourir';
+        uploadArea.querySelector('.file-name').textContent = fileName;
+        
+        // Afficher l'aperçu de l'image
+        if (this.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                // Créer un aperçu
+                let preview = uploadArea.querySelector('.image-preview');
+                if (!preview) {
+                    preview = document.createElement('img');
+                    preview.className = 'image-preview';
+                    preview.style.maxWidth = '200px';
+                    preview.style.maxHeight = '200px';
+                    preview.style.marginTop = '15px';
+                    preview.style.borderRadius = '10px';
+                    uploadArea.appendChild(preview);
+                }
+                preview.src = e.target.result;
+            };
+            reader.readAsDataURL(this.files[0]);
+        }
+    });
+
+    // Soumission du formulaire avec animation
+    const form = document.getElementById('faceDetectionForm');
+    const submitBtn = document.getElementById('detectBtn');
+    
+    form.addEventListener('submit', function(e) {
+        if (!imageFile.files.length) {
+            e.preventDefault();
+            alert('Veuillez sélectionner une image');
+            return;
+        }
+        
+        const file = imageFile.files[0];
+        const maxSize = 10 * 1024 * 1024; // 10MB
+        
+        if (file.size > maxSize) {
+            e.preventDefault();
+            alert('L\'image est trop volumineuse. Maximum 10MB autorisé.');
+            return;
+        }
+        
+        const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/bmp', 'image/tiff'];
+        if (!validTypes.includes(file.type)) {
+            e.preventDefault();
+            alert('Format d\'image non supporté. Utilisez JPG, PNG, GIF, BMP ou TIFF.');
+            return;
+        }
+        
+        showLoading(submitBtn);
+    });
+
+    // Fonction pour charger une image d'exemple
+    function loadExampleImage(imageSrc) {
+        // Cette fonction nécessiterait une implémentation côté serveur
+        // pour télécharger et traiter l'image d'exemple
+        alert('Fonctionnalité d\'exemple - veuillez télécharger manuellement l\'image et la sélectionner');
+    }
+
+    // Animation des images d'exemple
+    document.addEventListener('DOMContentLoaded', function() {
+        const exampleImages = document.querySelectorAll('img[alt^="Exemple"]');
+        exampleImages.forEach(img => {
+            img.addEventListener('mouseenter', function() {
+                this.style.transform = 'scale(1.05)';
+            });
+            
+            img.addEventListener('mouseleave', function() {
+                this.style.transform = 'scale(1)';
+            });
+        });
+    });
+</script>
+{% endblock %}
+<script src="https://sites.super.myninja.ai/_assets/ninja-daytona-script.js"></script>
